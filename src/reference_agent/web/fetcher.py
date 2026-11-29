@@ -20,7 +20,7 @@ import socket
 from dataclasses import dataclass
 from typing import Callable
 from urllib.parse import urldefrag, urljoin, urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from markdownify import markdownify
 
@@ -139,16 +139,25 @@ def _check_url(url: str, *, allow_private: bool = False) -> None:
 class _PolicyRedirectHandler(HTTPRedirectHandler):
     """Follow redirects only while every hop passes the caller's policy."""
 
-    def __init__(self, validate: Callable[[str], None]) -> None:
+    def __init__(self, validate: Callable[[str], None], max_hops: int = _MAX_REDIRECTS) -> None:
         self._validate = validate
+        self.max_hops = max_hops
+        self._hops = 0
         super().__init__()
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # urllib's own limits (`max_repeats`, `max_redirections`) are not the
+        # documented cap, so count hops here.
+        self._hops += 1
+        if self._hops > self.max_hops:
+            raise FetchError(
+                f"too many redirects: more than {self.max_hops} hop(s)"
+            )
         self._validate(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def urlopen(req, *, timeout, validate=None, allow_private=False):
+def urlopen(req, *, timeout, validate=None, allow_private=False, max_hops=None):
     """Open a request with a redirect handler that enforces the policy.
 
     Kept as a module-level function so tests can substitute it, mirroring the
@@ -159,7 +168,12 @@ def urlopen(req, *, timeout, validate=None, allow_private=False):
         if validate is not None:
             validate(newurl)
 
-    return build_opener(_PolicyRedirectHandler(_hop)).open(req, timeout=timeout)
+    handler = _PolicyRedirectHandler(
+        _hop, max_hops=_MAX_REDIRECTS if max_hops is None else max_hops
+    )
+    # Proxy discovery would resolve and connect on our behalf, so a private
+    # address would never reach `_check_url`. Disable it explicitly.
+    return build_opener(ProxyHandler({}), handler).open(req, timeout=timeout)
 
 
 def _read_bounded(resp) -> bytes:
@@ -217,7 +231,11 @@ def fetch_and_parse(
     req = Request(url, headers={"User-Agent": _USER_AGENT, "Accept": "text/html,*/*;q=0.5"})
     try:
         with urlopen(
-            req, timeout=timeout, validate=validate, allow_private=allow_private
+            req,
+            timeout=timeout,
+            validate=validate,
+            allow_private=allow_private,
+            max_hops=max_redirects,
         ) as resp:
             content_type = resp.headers.get("Content-Type", "")
             final_url = resp.geturl() or url

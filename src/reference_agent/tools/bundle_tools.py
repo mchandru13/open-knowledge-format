@@ -101,13 +101,40 @@ def read_existing_doc(concept_id: str) -> dict[str, Any] | None:
     return {"frontmatter": doc.frontmatter, "body": doc.body}
 
 
+_FENCE_RE = re.compile(r"^(```|~~~)")
+
+
+def _prose_lines(body: str) -> list[str]:
+    """Body lines outside fenced, indented, and inline code.
+
+    A `#` at the start of a line inside a code block is a comment in that
+    language, not a Markdown heading. Scanning it as a heading makes the
+    augmentation guard reject a legitimate SQL-comment rewrite.
+    """
+    out: list[str] = []
+    fence: str | None = None
+    for line in (body or "").splitlines():
+        stripped = line.lstrip()
+        if fence is None and _FENCE_RE.match(stripped):
+            fence = stripped[:3]
+            continue
+        if fence is not None:
+            if stripped.startswith(fence):
+                fence = None
+            continue
+        if line.startswith(("    ", "\t")):
+            continue
+        out.append(re.sub(r"`[^`]*`", "", line))
+    return out
+
+
 def _heading_lines(body: str) -> list[str]:
-    """Top-level `# heading` lines, in order.
+    """Top-level `# heading` lines, in order, ignoring code.
 
     A rewrite that drops one of these removed a human-authored section.
     """
     out: list[str] = []
-    for line in (body or "").splitlines():
+    for line in _prose_lines(body):
         stripped = line.strip()
         if stripped.startswith("# ") and not stripped.startswith("## "):
             out.append(stripped)
@@ -316,10 +343,22 @@ def write_concept_doc(
 
     existing: OKFDocument | None = None
     if path.exists():
+        raw = path.read_text(encoding="utf-8")
         try:
-            existing = OKFDocument.parse(path.read_text(encoding="utf-8"))
-        except OKFDocumentError:
-            existing = None
+            existing = OKFDocument.parse(raw)
+        except Exception as e:  # noqa: BLE001 - any parse/decode failure
+            if mode != "replace":
+                # Treating an unreadable file as absent would switch off every
+                # merge guard and let this write replace content it never saw.
+                return {
+                    "error": (
+                        f"Refusing to write {concept_id!r}: the existing file "
+                        f"cannot be parsed ({e}). Fix the file first, or pass "
+                        f"mode='replace' to overwrite it deliberately."
+                    ),
+                    "concept_id": concept_id,
+                }
+            existing = None  # an explicit replace does not need the old doc
 
     incoming = dict(frontmatter)
     if mode == "merge" and existing is not None:

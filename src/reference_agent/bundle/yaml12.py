@@ -60,12 +60,24 @@ def _construct_bool(loader: yaml.SafeLoader, node: yaml.Node) -> bool:
 
 
 def _construct_int(loader: yaml.SafeLoader, node: yaml.Node) -> int:
+    """Build an int from a 1.2 core scalar, including a signed prefix.
+
+    `_INT_RE` allows a sign before an octal or hex prefix (`-0o17`), so the
+    sign has to be split off before the base is chosen. Testing
+    `text.startswith("0o")` first would fall through to `int("-0o17", 10)`
+    and raise.
+    """
     text = loader.construct_scalar(node)
+    sign = 1
+    if text[:1] in ("+", "-"):
+        if text[0] == "-":
+            sign = -1
+        text = text[1:]
     if text.startswith("0o"):
-        return int(text[2:], 8)
+        return sign * int(text[2:], 8)
     if text.startswith("0x"):
-        return int(text[2:], 16)
-    return int(text, 10)
+        return sign * int(text[2:], 16)
+    return sign * int(text, 10)
 
 
 def _construct_float(loader: yaml.SafeLoader, node: yaml.Node) -> float:

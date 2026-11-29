@@ -126,12 +126,22 @@ def _construct_bool(loader, node):
 
 
 def _construct_int(loader, node):
+    """Build an int, honouring a sign before an octal or hex prefix.
+
+    `_INT_RE` allows `-0o17`, so the sign must be split off before choosing
+    the base; otherwise it falls through to `int("-0o17", 10)` and raises.
+    """
     text = loader.construct_scalar(node)
+    sign = 1
+    if text[:1] in ("+", "-"):
+        if text[0] == "-":
+            sign = -1
+        text = text[1:]
     if text.startswith("0o"):
-        return int(text[2:], 8)
+        return sign * int(text[2:], 8)
     if text.startswith("0x"):
-        return int(text[2:], 16)
-    return int(text, 10)
+        return sign * int(text[2:], 16)
+    return sign * int(text, 10)
 
 
 def _construct_float(loader, node):
