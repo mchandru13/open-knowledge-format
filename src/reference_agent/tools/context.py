@@ -34,6 +34,7 @@ class WebState:
     allowed_path_prefixes: tuple[str, ...] = ()
     denied_path_substrings: tuple[str, ...] = ()
     max_depth: int = 2
+    allow_private: bool = False
     visited: set[str] = field(default_factory=set)
     fetched_count: int = 0
     url_depth: dict[str, int] = field(default_factory=dict)
@@ -64,6 +65,7 @@ def set_web_state(
     allowed_path_prefixes: list[str] | None = None,
     denied_path_substrings: list[str] | None = None,
     max_depth: int = 2,
+    allow_private: bool = False,
 ) -> None:
     global _web
     _web = WebState(
@@ -72,6 +74,7 @@ def set_web_state(
         allowed_path_prefixes=tuple(allowed_path_prefixes or ()),
         denied_path_substrings=tuple(denied_path_substrings or ()),
         max_depth=int(max_depth),
+        allow_private=bool(allow_private),
     )
     for seed in seeds or ():
         _web.url_depth[seed] = 0

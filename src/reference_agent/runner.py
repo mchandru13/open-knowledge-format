@@ -183,6 +183,7 @@ class ReferenceRunner:
         web_allowed_path_prefixes: list[str] | None = None,
         web_denied_path_substrings: list[str] | None = None,
         web_max_depth: int = 2,
+        web_allow_private: bool = False,
         verbose: bool = False,
     ):
         self.source = source
@@ -197,6 +198,7 @@ class ReferenceRunner:
         self.web_allowed_path_prefixes = list(web_allowed_path_prefixes or [])
         self.web_denied_path_substrings = list(web_denied_path_substrings or [])
         self.web_max_depth = int(web_max_depth)
+        self.web_allow_private = bool(web_allow_private)
         if web_allowed_hosts is not None:
             self.web_allowed_hosts = set(web_allowed_hosts)
         else:
@@ -254,6 +256,7 @@ class ReferenceRunner:
             allowed_path_prefixes=self.web_allowed_path_prefixes,
             denied_path_substrings=self.web_denied_path_substrings,
             max_depth=self.web_max_depth,
+            allow_private=self.web_allow_private,
         )
         try:
             session_id = f"web-{uuid.uuid4().hex[:12]}"

@@ -150,6 +150,12 @@ def _parser() -> argparse.ArgumentParser:
         "Seeds are depth 0; their outbound links are depth 1; etc.",
     )
     enrich.add_argument(
+        "--web-allow-private-hosts",
+        action="store_true",
+        help="Allow seeds that resolve to private, loopback, or link-local "
+        "addresses. Needed when crawling an internal knowledge catalog.",
+    )
+    enrich.add_argument(
         "--no-web",
         action="store_true",
         help="Skip the web pass entirely.",
@@ -194,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"Wrote {stats['concepts']} concept(s), "
             f"{stats['edges']} edge(s), "
-            f"{stats['bytes']} bytes → {out}",
+            f"{stats['bytes']} bytes â†’ {out}",
             file=sys.stderr,
         )
         return 0
@@ -217,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
             web_allowed_path_prefixes=args.web_allowed_path_prefix,
             web_denied_path_substrings=args.web_denied_path_substring,
             web_max_depth=args.web_max_depth,
+            web_allow_private=args.web_allow_private_hosts,
             verbose=args.verbose,
         )
         only = (
