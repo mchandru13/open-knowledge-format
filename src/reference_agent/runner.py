@@ -191,6 +191,7 @@ class ReferenceRunner:
         self.model = model
         self.verbose = verbose
         self.bundle_root.mkdir(parents=True, exist_ok=True)
+        self.allowed_concepts: set[tuple[str, ...]] | None = None
         set_context(self.source, self.bundle_root, model=self.model)
 
         self.web_seeds = list(web_seeds or [])
@@ -282,6 +283,14 @@ class ReferenceRunner:
         concepts = self.source.list_concepts()
         if only is not None:
             wanted = set(only)
+            self.allowed_concepts = wanted
+            # Scope writes for the rest of the run, including the web pass.
+            set_context(
+                self.source,
+                self.bundle_root,
+                model=self.model,
+                allowed_concepts=wanted,
+            )
             concepts = [c for c in concepts if c.id in wanted]
             missing = wanted - {c.id for c in concepts}
             if missing:

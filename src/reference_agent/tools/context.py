@@ -25,6 +25,10 @@ class ToolContext:
     source: Source
     bundle_root: Path
     model: str = ""
+    # When set, `write_concept_doc` may only write these concept ids. This is
+    # what makes `--concept` mean "iterate on one concept" rather than "crawl
+    # the web and rewrite anything".
+    allowed_concepts: set[tuple[str, ...]] | None = None
 
 
 @dataclass
@@ -44,9 +48,19 @@ _ctx: ToolContext | None = None
 _web: WebState | None = None
 
 
-def set_context(source: Source, bundle_root: Path, model: str = "") -> None:
+def set_context(
+    source: Source,
+    bundle_root: Path,
+    model: str = "",
+    allowed_concepts: set[tuple[str, ...]] | None = None,
+) -> None:
     global _ctx
-    _ctx = ToolContext(source=source, bundle_root=Path(bundle_root), model=model)
+    _ctx = ToolContext(
+        source=source,
+        bundle_root=Path(bundle_root),
+        model=model,
+        allowed_concepts=set(allowed_concepts) if allowed_concepts is not None else None,
+    )
 
 
 def get_context() -> ToolContext:

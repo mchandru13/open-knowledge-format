@@ -302,6 +302,18 @@ def write_concept_doc(
     cid = parse_concept_id(concept_id)
     path = concept_id_to_path(ctx.bundle_root, cid)
 
+    if ctx.allowed_concepts is not None and cid not in ctx.allowed_concepts:
+        allowed = ", ".join("/".join(c) for c in sorted(ctx.allowed_concepts)) or "(none)"
+        return {
+            "error": (
+                f"Refusing to write {concept_id!r}: it is outside the scope of "
+                f"this run (allowed: {allowed}). The `--concept` filter limits "
+                f"which concepts may be written; answer from the allowed "
+                f"concepts or skip this page."
+            ),
+            "concept_id": concept_id,
+        }
+
     existing: OKFDocument | None = None
     if path.exists():
         try:
