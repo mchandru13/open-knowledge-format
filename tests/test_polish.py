@@ -153,3 +153,30 @@ def test_ci_workflow_exists():
         assert version in text
     assert "pytest" in text
     assert "validate.py" in text
+
+
+def test_ci_actions_are_pinned_to_commit_shas():
+    """The org enforces zizmor's `unpinned-uses` check.
+
+    A tag like `actions/checkout@v4` is mutable: retargeting it would run
+    different code with this repository's token. Pin the commit SHA and name
+    the release in a comment.
+    """
+    import re
+
+    text = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    uses = re.findall(r"^\s*-?\s*uses:\s*(\S+)", text, re.MULTILINE)
+    assert uses, "no `uses:` entries found"
+    for ref in uses:
+        _, _, version = ref.partition("@")
+        assert re.fullmatch(r"[0-9a-f]{40}", version), (
+            f"{ref} is not pinned to a 40-character commit SHA"
+        )
+
+
+def test_ci_declares_workflow_level_permissions():
+    """zizmor's `excessive-permissions` wants a workflow-level block."""
+    import yaml
+
+    data = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    assert data.get("permissions") == {"contents": "read"}
