@@ -38,10 +38,6 @@ _TIMESTAMP_RE = next(
     for tag, regexp in resolvers
     if tag == _TIMESTAMP_TAG
 )
-_RESOLVERS_WITHOUT_TIMESTAMP = {
-    ch: [(tag, regexp) for tag, regexp in resolvers if tag != _TIMESTAMP_TAG]
-    for ch, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
-}
 # OKF v0.3 §5: the two RFC 3339 forms of a timestamp.
 _FULL_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _DATE_TIME_RE = re.compile(
@@ -86,12 +82,19 @@ class _Dumper(yaml.SafeDumper):
     `at: 2026-06-30T14:00:00Z` gives `at: '2026-06-30T14:00:00Z'`: a
     quote-only diff. Values in `plain_timestamps` stay plain; the rest are
     quoted. Both forms read back as the same string.
+
+    `_represent_str` below sets the quoting explicitly, so the dumper's
+    implicit resolvers only matter for scalars it does not represent. They
+    are still cleared of the timestamp resolver for consistency with parsing.
     """
 
     plain_timestamps: frozenset[str] = frozenset()
 
 
-_Dumper.yaml_implicit_resolvers = _RESOLVERS_WITHOUT_TIMESTAMP
+_Dumper.yaml_implicit_resolvers = {
+    ch: [(tag, regexp) for tag, regexp in resolvers if tag != _TIMESTAMP_TAG]
+    for ch, resolvers in yaml.SafeDumper.yaml_implicit_resolvers.items()
+}
 
 
 def _represent_str(dumper: _Dumper, value: str) -> yaml.ScalarNode:

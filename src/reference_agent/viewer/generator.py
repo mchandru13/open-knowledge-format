@@ -167,11 +167,6 @@ def _walk_concepts(bundle_root: Path) -> list[Concept]:
             continue
         rel = md_path.relative_to(bundle_root).with_suffix("")
         concept_id = "/".join(rel.parts)
-        try:
-            doc = OKFDocument.parse(md_path.read_text(encoding="utf-8"))
-        except OKFDocumentError:
-            continue
-        fm = doc.frontmatter or {}
         tags = fm.get("tags") or []
         if not isinstance(tags, list):
             tags = [str(tags)]

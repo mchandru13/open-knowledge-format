@@ -85,7 +85,6 @@ def fetch_url(url: str) -> dict[str, Any]:
     except FetchError as e:
         return _reject(str(e))
 
-    path = parsed.path or "/"
     if url in state.visited:
         return _reject("already fetched in this session")
     if state.fetched_count >= state.max_pages:

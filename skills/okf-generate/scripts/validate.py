@@ -145,12 +145,17 @@ def _construct_int(loader, node):
 
 
 def _construct_float(loader, node):
+    """Build a float, including the 1.2 core `.inf` and `.nan` forms.
+
+    `float(".inf")` raises, so the special forms are mapped explicitly. The
+    value is lowercased first, so one comparison covers every case variant.
+    """
     text = loader.construct_scalar(node).lower()
-    if text in (".inf", "+.inf"):
+    if text in ("inf", "+inf", ".inf", "+.inf"):
         return float("inf")
-    if text == "-.inf":
+    if text in ("-inf", "-.inf"):
         return float("-inf")
-    if text == ".nan":
+    if text in ("nan", ".nan"):
         return float("nan")
     return float(text)
 

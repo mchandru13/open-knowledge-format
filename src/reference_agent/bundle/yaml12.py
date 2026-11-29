@@ -81,12 +81,18 @@ def _construct_int(loader: yaml.SafeLoader, node: yaml.Node) -> int:
 
 
 def _construct_float(loader: yaml.SafeLoader, node: yaml.Node) -> float:
+    """Build a float, including the 1.2 core `.inf` and `.nan` forms.
+
+    `float(".inf")` raises, so the special forms have to be mapped
+    explicitly. The value is lowercased first, which is why a single `.inf`
+    comparison covers `.Inf` and `.INF` too.
+    """
     text = loader.construct_scalar(node).lower()
-    if text in (".inf", "+.inf"):
+    if text in ("inf", "+inf", ".inf", "+.inf"):
         return float("inf")
-    if text == "-.inf":
+    if text in ("-inf", "-.inf"):
         return float("-inf")
-    if text == ".nan":
+    if text in ("nan", ".nan"):
         return float("nan")
     return float(text)
 

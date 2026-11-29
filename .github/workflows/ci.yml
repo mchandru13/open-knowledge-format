@@ -16,6 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Pin line endings
+        shell: bash
+        run: |
+          # The diff gates below compare regenerated files. A Windows runner
+          # with autocrlf=true would otherwise rewrite the tree to CRLF.
+          git config core.autocrlf false
+          git config core.eol lf
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
